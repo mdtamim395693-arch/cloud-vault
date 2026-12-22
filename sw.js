@@ -1,4 +1,4 @@
-const CACHE_NAME = "cloud-vault-v3";
+const CACHE_NAME = "cloud-vault-v4";
 const ASSETS = ["./", "./index.html", "./vault-crypto.js", "./drive-client.js", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
