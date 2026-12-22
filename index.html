@@ -300,8 +300,8 @@
       clearSession,
     } from "./drive-client.js";
 
-    // Optional: once you paste your Client ID here, you never need to enter it on new devices.
-    const DEFAULT_CLIENT_ID = "";
+    // Built-in Google OAuth Client ID (public, restricted to authorized origins + Test Users).
+    const DEFAULT_CLIENT_ID = "830424708043-t29houe992pi2im3icpg28ijci4ehl5e.apps.googleusercontent.com";
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
