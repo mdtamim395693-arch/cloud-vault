@@ -1,6 +1,7 @@
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
 const FOLDER_NAME = "CloudVault";
+const MASTER_KEY_FILENAME = "masterkey.scvault";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 let tokenClient = null;
@@ -9,6 +10,10 @@ let folderIdCache = null;
 
 export function isSignedIn() {
   return Boolean(accessToken);
+}
+
+export function getAccessToken() {
+  return accessToken;
 }
 
 export function clearSession() {
@@ -92,6 +97,33 @@ export async function ensureVaultFolder() {
   return folderIdCache;
 }
 
+export async function downloadMasterKeyEnvelope() {
+  const folderId = await ensureVaultFolder();
+  const q = encodeURIComponent(`name='${MASTER_KEY_FILENAME}' and '${folderId}' in parents and trashed=false`);
+  const res = await driveFetch(`${DRIVE_API}/files?q=${q}&fields=files(id,name)`);
+  const data = await res.json();
+  if (!data.files || !data.files.length) return null;
+
+  const fileId = data.files[0].id;
+  const contentRes = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`);
+  const envelope = await contentRes.json();
+  return { fileId, envelope };
+}
+
+export async function saveMasterKeyEnvelope(envelope, existingFileId = null) {
+  const bytes = new TextEncoder().encode(JSON.stringify(envelope, null, 2));
+  if (existingFileId) {
+    await driveFetch(`${DRIVE_UPLOAD_API}/files/${encodeURIComponent(existingFileId)}?uploadType=media`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: bytes,
+    });
+    return existingFileId;
+  }
+  const created = await uploadVaultFile(MASTER_KEY_FILENAME, bytes);
+  return created.id;
+}
+
 export async function listVaultFiles() {
   const folderId = await ensureVaultFolder();
   const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
@@ -102,16 +134,26 @@ export async function listVaultFiles() {
   const thumbsByBase = {};
   for (const f of all) {
     if (f.name.toLowerCase().endsWith(".scthumb")) {
-      const base = f.name.slice(0, -8); // strip ".scthumb"
+      const base = f.name.slice(0, -8);
       thumbsByBase[base] = f.id;
     }
   }
   return all
-    .filter((f) => f.name.toLowerCase().endsWith(".scvault"))
+    .filter((f) => {
+      const lower = f.name.toLowerCase();
+      return lower.endsWith(".scvault") && lower !== MASTER_KEY_FILENAME;
+    })
     .map((f) => {
-      const base = f.name.slice(0, -8); // strip ".scvault"
+      const base = f.name.slice(0, -8);
       return { ...f, thumbId: thumbsByBase[base] || null };
     });
+}
+
+export async function downloadVaultByteRange(fileId, start, end) {
+  const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`, {
+    headers: { Range: `bytes=${start}-${end}` },
+  });
+  return res.arrayBuffer();
 }
 
 export async function downloadVaultFile(fileId, onProgress = null) {

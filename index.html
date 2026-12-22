@@ -475,7 +475,17 @@
   <script type="module">
     import { encryptVaultBytes, decryptVaultBytes } from "./vault-crypto.js";
     import {
+      isV2Bytes,
+      unwrapMasterKeyWithPassword,
+      unwrapMasterKeyWithRecovery,
+      encryptV2Bytes,
+      decryptV2Full,
+    } from "./vault-crypto-v2.js";
+    import {
       requestDriveAccess,
+      getAccessToken,
+      downloadMasterKeyEnvelope,
+      downloadVaultByteRange,
       listVaultFiles,
       downloadVaultFile,
       uploadVaultFile,
@@ -536,13 +546,31 @@
     const lbClose = document.getElementById("lb-close");
 
     let activeMasterPassword = "";
+    let activeMasterKeyBytes = null; // 32-byte v2 Master Key when masterkey.scvault exists
+    let activeEnvelopeInfo = null;   // { fileId, envelope }
     let viewMode = "grid";
     let remoteDriveFiles = [];
-    // Items hold metadata immediately; blob/objectURL are decrypted lazily or on-demand!
+    // Items hold metadata immediately; blob/objectURL are decrypted lazily or streamed via SW!
     let vaultItems = [];
     let currentLightboxIndex = -1;
     let touchStartX = 0;
     let thumbLoadSessionId = 0;
+
+    async function syncSessionToServiceWorker() {
+      if (!("serviceWorker" in navigator)) return;
+      const reg = await navigator.serviceWorker.ready.catch(() => null);
+      const sw = navigator.serviceWorker.controller || reg?.active;
+      if (!sw) return;
+      if (activeMasterKeyBytes && getAccessToken()) {
+        sw.postMessage({
+          type: "SET_SESSION",
+          accessToken: getAccessToken(),
+          masterKeyBytes: Array.from(activeMasterKeyBytes),
+        });
+      } else {
+        sw.postMessage({ type: "CLEAR_SESSION" });
+      }
+    }
 
     const savedClientId = DEFAULT_CLIENT_ID || localStorage.getItem("scvault_google_client_id") || "";
     if (savedClientId) {
@@ -615,6 +643,9 @@
       clearVaultItems();
       clearSession();
       activeMasterPassword = "";
+      activeMasterKeyBytes = null;
+      activeEnvelopeInfo = null;
+      syncSessionToServiceWorker();
       driveMasterPass.value = "";
       decPass.value = "";
       remoteDriveFiles = [];
@@ -641,11 +672,17 @@
 
       try {
         await requestDriveAccess(clientId);
-        remoteDriveFiles = await listVaultFiles();
+        const [files, envInfo] = await Promise.all([
+          listVaultFiles(),
+          downloadMasterKeyEnvelope().catch(() => null),
+        ]);
+        remoteDriveFiles = files;
+        activeEnvelopeInfo = envInfo;
         driveConnectCard.classList.add("hidden");
         driveUnlockCard.classList.remove("hidden");
         btnLockTop.classList.remove("hidden");
-        driveLockedCount.textContent = `${remoteDriveFiles.length} encrypted file(s) in Google Drive`;
+        const modeTag = envInfo ? "Vault v2 (Streaming ready)" : "Vault v1";
+        driveLockedCount.textContent = `${remoteDriveFiles.length} encrypted file(s) · ${modeTag}`;
         driveUnlockStatus.textContent = "";
         driveMasterPass.focus();
       } catch (err) {
@@ -656,14 +693,22 @@
       }
     });
 
-    // Decrypt a single item on-demand (and cache it in memory)
+    async function decryptAutoFormat(buf, password, masterKeyBytes) {
+      if (isV2Bytes(buf)) {
+        if (!masterKeyBytes) throw new Error("Vault v2 Master Key not unlocked.");
+        return decryptV2Full(buf, masterKeyBytes);
+      }
+      return decryptVaultBytes(buf, password);
+    }
+
+    // Decrypt a single item on-demand (supports both v1 SCVAULT1 and v2 SCVAULT2!)
     async function ensureItemDecrypted(item, onProgress = null) {
       if (item.objectURL && item.blob) return item;
       if (item.loadingPromise) return item.loadingPromise;
 
       item.loadingPromise = (async () => {
         const buf = await downloadVaultFile(item.id, onProgress);
-        const result = await decryptVaultBytes(buf, activeMasterPassword);
+        const result = await decryptAutoFormat(buf, activeMasterPassword, activeMasterKeyBytes);
         const blob = new Blob([result.data], { type: result.mimeType });
         item.filename = result.filename;
         item.mimeType = result.mimeType;
@@ -683,22 +728,41 @@
       }
     }
 
-    // Step 2: Instant Unlock (shows list immediately, loads tiny .scthumb video thumbnails & small photos in background!)
-    async function unlockInstantly(password) {
+    // Step 2: Instant Unlock (unwraps v2 Master Key if present, syncs to Service Worker for streaming!)
+    async function unlockInstantly(passwordOrRecovery) {
       clearVaultItems();
       driveUnlockStatus.classList.remove("error");
       driveStatus.classList.remove("error");
 
+      btnUnlockDrive.disabled = true;
+      driveUnlockStatus.textContent = "Verifying Master Password…";
+
+      activeMasterKeyBytes = null;
+      if (activeEnvelopeInfo && activeEnvelopeInfo.envelope) {
+        try {
+          activeMasterKeyBytes = await unwrapMasterKeyWithPassword(activeEnvelopeInfo.envelope, passwordOrRecovery);
+        } catch {
+          try {
+            activeMasterKeyBytes = await unwrapMasterKeyWithRecovery(activeEnvelopeInfo.envelope, passwordOrRecovery);
+          } catch {
+            btnUnlockDrive.disabled = false;
+            driveUnlockStatus.textContent = "Wrong Master Password or Recovery Key.";
+            driveUnlockStatus.classList.add("error");
+            return;
+          }
+        }
+        await syncSessionToServiceWorker();
+      }
+
       if (!remoteDriveFiles.length) {
-        activeMasterPassword = password;
+        activeMasterPassword = passwordOrRecovery;
+        btnUnlockDrive.disabled = false;
+        driveUnlockStatus.textContent = "";
         driveUnlockCard.classList.add("hidden");
         driveGalleryCard.classList.remove("hidden");
         renderGallery();
         return;
       }
-
-      btnUnlockDrive.disabled = true;
-      driveUnlockStatus.textContent = "Verifying Master Password…";
 
       vaultItems = remoteDriveFiles.map((f) => {
         const displayName = cleanDisplayName(f.name);
@@ -718,28 +782,30 @@
         };
       });
 
-      // Quick password check using either a tiny video thumbnail (.scthumb) or smallest file <= 5 MB
-      const firstThumbItem = vaultItems.find((it) => it.thumbId);
-      const smallestFile = [...vaultItems]
-        .filter((it) => it.size > 0 && it.size <= AUTO_THUMB_MAX_BYTES)
-        .sort((a, b) => a.size - b.size)[0];
+      activeMasterPassword = passwordOrRecovery;
 
-      activeMasterPassword = password;
-      try {
-        if (firstThumbItem && firstThumbItem.thumbId) {
-          const tBuf = await downloadVaultFile(firstThumbItem.thumbId);
-          const tRes = await decryptVaultBytes(tBuf, password);
-          firstThumbItem.thumbURL = URL.createObjectURL(new Blob([tRes.data], { type: tRes.mimeType }));
-        } else if (smallestFile) {
-          await ensureItemDecrypted(smallestFile);
+      // For v1-only vaults (no masterkey.scvault yet), verify password on 1 tiny file
+      if (!activeMasterKeyBytes) {
+        const firstThumbItem = vaultItems.find((it) => it.thumbId);
+        const smallestFile = [...vaultItems]
+          .filter((it) => it.size > 0 && it.size <= AUTO_THUMB_MAX_BYTES)
+          .sort((a, b) => a.size - b.size)[0];
+        try {
+          if (firstThumbItem && firstThumbItem.thumbId) {
+            const tBuf = await downloadVaultFile(firstThumbItem.thumbId);
+            const tRes = await decryptAutoFormat(tBuf, passwordOrRecovery, activeMasterKeyBytes);
+            firstThumbItem.thumbURL = URL.createObjectURL(new Blob([tRes.data], { type: tRes.mimeType }));
+          } else if (smallestFile) {
+            await ensureItemDecrypted(smallestFile);
+          }
+        } catch {
+          activeMasterPassword = "";
+          vaultItems = [];
+          btnUnlockDrive.disabled = false;
+          driveUnlockStatus.textContent = "Wrong Master Password. Please try again.";
+          driveUnlockStatus.classList.add("error");
+          return;
         }
-      } catch {
-        activeMasterPassword = "";
-        vaultItems = [];
-        btnUnlockDrive.disabled = false;
-        driveUnlockStatus.textContent = "Wrong Master Password. Please try again.";
-        driveUnlockStatus.classList.add("error");
-        return;
       }
 
       btnUnlockDrive.disabled = false;
@@ -748,7 +814,6 @@
       driveGalleryCard.classList.remove("hidden");
       renderGallery();
 
-      // Lazily load tiny video thumbnails (.scthumb ~15KB) & small photos (<= 5MB) in background — NEVER downloads full videos!
       loadThumbnailsInBackground(thumbLoadSessionId);
     }
 
@@ -768,7 +833,7 @@
           try {
             if (item.kind === "video" && item.thumbId) {
               const tBuf = await downloadVaultFile(item.thumbId);
-              const tRes = await decryptVaultBytes(tBuf, activeMasterPassword);
+              const tRes = await decryptAutoFormat(tBuf, activeMasterPassword, activeMasterKeyBytes);
               item.thumbURL = URL.createObjectURL(new Blob([tRes.data], { type: tRes.mimeType }));
             } else {
               await ensureItemDecrypted(item);
@@ -989,6 +1054,29 @@
 
       lightbox.classList.remove("hidden");
 
+      // For SCVAULT2 videos when Service Worker is active, stream directly via HTTP 206 Range requests (instant playback & seeking!)
+      if (!item.objectURL && item.kind === "video" && !item.isLocalOnly && activeMasterKeyBytes && navigator.serviceWorker?.controller) {
+        try {
+          const magicProbe = await downloadVaultByteRange(item.id, 0, 7);
+          if (isV2Bytes(magicProbe)) {
+            if (currentLightboxIndex !== index) return;
+            await syncSessionToServiceWorker();
+            lbSub.textContent = `${formatBytes(item.size)} · Streaming AES-256`;
+            lbSave.disabled = false;
+            lbStage.innerHTML = "";
+            const vid = document.createElement("video");
+            vid.src = `./stream/${encodeURIComponent(item.id)}`;
+            vid.controls = true;
+            vid.playsInline = true;
+            vid.autoplay = true;
+            lbStage.appendChild(vid);
+            return;
+          }
+        } catch {
+          // Fall through to full download if probe fails
+        }
+      }
+
       if (!item.objectURL) {
         lbStage.innerHTML = `<div class="lb-loading"><div id="lb-dl-msg">Downloading ${item.filename} (${formatBytes(item.size)})…</div><div class="lb-bar"><div id="lb-dl-fill" class="lb-bar-fill"></div></div></div>`;
         try {
@@ -1084,9 +1172,20 @@
     lbPrev.addEventListener("click", () => openLightbox(currentLightboxIndex - 1));
     lbNext.addEventListener("click", () => openLightbox(currentLightboxIndex + 1));
 
-    lbSave.addEventListener("click", () => {
+    lbSave.addEventListener("click", async () => {
       const item = vaultItems[currentLightboxIndex];
-      if (item && item.blob) triggerDownload(item.blob, item.filename);
+      if (!item) return;
+      if (item.blob) {
+        triggerDownload(item.blob, item.filename);
+      } else {
+        lbSave.disabled = true;
+        try {
+          await ensureItemDecrypted(item);
+          if (item.blob) triggerDownload(item.blob, item.filename);
+        } finally {
+          lbSave.disabled = false;
+        }
+      }
     });
 
     lbDelete.addEventListener("click", async () => {
@@ -1150,7 +1249,9 @@
           }
           driveStatus.textContent = `Encrypting & uploading ${f.name} (${i + 1}/${files.length})…`;
           const buf = await f.arrayBuffer();
-          const encrypted = await encryptVaultBytes(buf, f.name, f.type, activeMasterPassword);
+          const encrypted = activeMasterKeyBytes
+            ? await encryptV2Bytes(buf, f.name, f.type, activeMasterKeyBytes)
+            : await encryptVaultBytes(buf, f.name, f.type, activeMasterPassword);
           const created = await uploadVaultFile(vaultName, encrypted);
           existingNames.add(vaultName);
           remoteDriveFiles.unshift(created);
