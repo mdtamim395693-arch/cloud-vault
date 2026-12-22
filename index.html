@@ -208,17 +208,20 @@
       border-radius: 4px;
     }
     .play-pill {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
       width: 36px;
       height: 36px;
       border-radius: 50%;
-      background: rgba(128, 128, 128, 0.25);
-      color: var(--text);
+      background: rgba(0, 0, 0, 0.58);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 15px;
       padding-left: 2px;
-      margin-bottom: 14px;
     }
     .doc-tile {
       padding: 10px;
@@ -563,6 +566,7 @@
       thumbLoadSessionId++;
       for (const item of vaultItems) {
         if (item.objectURL) URL.revokeObjectURL(item.objectURL);
+        if (item.thumbURL) URL.revokeObjectURL(item.thumbURL);
       }
       vaultItems = [];
       driveItemsContainer.innerHTML = "";
@@ -639,12 +643,12 @@
     });
 
     // Decrypt a single item on-demand (and cache it in memory)
-    async function ensureItemDecrypted(item) {
+    async function ensureItemDecrypted(item, onProgress = null) {
       if (item.objectURL && item.blob) return item;
       if (item.loadingPromise) return item.loadingPromise;
 
       item.loadingPromise = (async () => {
-        const buf = await downloadVaultFile(item.id);
+        const buf = await downloadVaultFile(item.id, onProgress);
         const result = await decryptVaultBytes(buf, activeMasterPassword);
         const blob = new Blob([result.data], { type: result.mimeType });
         item.filename = result.filename;
@@ -665,7 +669,7 @@
       }
     }
 
-    // Step 2: Instant Unlock (verifies password on 1 smallest file, shows list immediately, lazy-loads small photo thumbnails!)
+    // Step 2: Instant Unlock (shows list immediately, loads tiny .scthumb video thumbnails & small photos in background!)
     async function unlockInstantly(password) {
       clearVaultItems();
       driveUnlockStatus.classList.remove("error");
@@ -682,11 +686,11 @@
       btnUnlockDrive.disabled = true;
       driveUnlockStatus.textContent = "Verifying Master Password…";
 
-      // Build instant item list from Drive metadata (0 download time!)
       vaultItems = remoteDriveFiles.map((f) => {
         const displayName = cleanDisplayName(f.name);
         return {
           id: f.id,
+          thumbId: f.thumbId || null,
           vaultName: f.name,
           filename: displayName,
           mimeType: "",
@@ -694,28 +698,34 @@
           size: Number(f.size || 0),
           blob: null,
           objectURL: null,
+          thumbURL: null,
           isLocalOnly: false,
           loadingPromise: null,
         };
       });
 
-      // Quick password check using the smallest file <= 5 MB (if available)
-      const smallest = [...vaultItems]
+      // Quick password check using either a tiny video thumbnail (.scthumb) or smallest file <= 5 MB
+      const firstThumbItem = vaultItems.find((it) => it.thumbId);
+      const smallestFile = [...vaultItems]
         .filter((it) => it.size > 0 && it.size <= AUTO_THUMB_MAX_BYTES)
         .sort((a, b) => a.size - b.size)[0];
 
       activeMasterPassword = password;
-      if (smallest) {
-        try {
-          await ensureItemDecrypted(smallest);
-        } catch {
-          activeMasterPassword = "";
-          vaultItems = [];
-          btnUnlockDrive.disabled = false;
-          driveUnlockStatus.textContent = "Wrong Master Password. Please try again.";
-          driveUnlockStatus.classList.add("error");
-          return;
+      try {
+        if (firstThumbItem && firstThumbItem.thumbId) {
+          const tBuf = await downloadVaultFile(firstThumbItem.thumbId);
+          const tRes = await decryptVaultBytes(tBuf, password);
+          firstThumbItem.thumbURL = URL.createObjectURL(new Blob([tRes.data], { type: tRes.mimeType }));
+        } else if (smallestFile) {
+          await ensureItemDecrypted(smallestFile);
         }
+      } catch {
+        activeMasterPassword = "";
+        vaultItems = [];
+        btnUnlockDrive.disabled = false;
+        driveUnlockStatus.textContent = "Wrong Master Password. Please try again.";
+        driveUnlockStatus.classList.add("error");
+        return;
       }
 
       btnUnlockDrive.disabled = false;
@@ -724,28 +734,36 @@
       driveGalleryCard.classList.remove("hidden");
       renderGallery();
 
-      // Lazily load thumbnails for small photos (<= 5 MB) in background, 3 concurrent
-      loadSmallPhotoThumbnailsInBackground(thumbLoadSessionId);
+      // Lazily load tiny video thumbnails (.scthumb ~15KB) & small photos (<= 5MB) in background — NEVER downloads full videos!
+      loadThumbnailsInBackground(thumbLoadSessionId);
     }
 
-    async function loadSmallPhotoThumbnailsInBackground(sessionId) {
-      const queue = vaultItems.filter(
-        (it) => !it.objectURL && it.kind === "image" && it.size > 0 && it.size <= AUTO_THUMB_MAX_BYTES
-      );
+    async function loadThumbnailsInBackground(sessionId) {
+      const queue = vaultItems.filter((it) => {
+        if (it.kind === "video") return Boolean(it.thumbId && !it.thumbURL);
+        if (it.kind === "image") return Boolean(!it.objectURL && it.size > 0 && it.size <= AUTO_THUMB_MAX_BYTES);
+        return false;
+      });
       if (!queue.length) return;
 
-      const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
+      const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
         while (queue.length > 0) {
           if (sessionId !== thumbLoadSessionId) return;
           const item = queue.shift();
           if (!item) return;
           try {
-            await ensureItemDecrypted(item);
+            if (item.kind === "video" && item.thumbId) {
+              const tBuf = await downloadVaultFile(item.thumbId);
+              const tRes = await decryptVaultBytes(tBuf, activeMasterPassword);
+              item.thumbURL = URL.createObjectURL(new Blob([tRes.data], { type: tRes.mimeType }));
+            } else {
+              await ensureItemDecrypted(item);
+            }
             if (sessionId === thumbLoadSessionId) {
               updateThumbnailElement(item);
             }
           } catch {
-            // Skip failed thumbnail silently; user can still tap to retry
+            // Skip failed thumbnail silently
           }
         }
       });
@@ -754,16 +772,26 @@
 
     function updateThumbnailElement(item) {
       const el = document.querySelector(`[data-item-id="${CSS.escape(item.id)}"]`);
-      if (!el || !item.objectURL || item.kind !== "image") return;
-      const existingImg = el.querySelector("img");
-      if (existingImg) return;
+      const previewSrc = item.thumbURL || (item.kind === "image" ? item.objectURL : null);
+      if (!el || !previewSrc) return;
+      if (el.querySelector("img")) return;
 
       if (viewMode === "grid") {
         el.innerHTML = "";
         const img = document.createElement("img");
-        img.src = item.objectURL;
+        img.src = previewSrc;
         img.alt = item.filename;
         el.appendChild(img);
+        if (item.kind === "video") {
+          const play = document.createElement("div");
+          play.className = "play-pill";
+          play.textContent = "▶";
+          el.appendChild(play);
+          const sizeTag = document.createElement("div");
+          sizeTag.className = "tile-size";
+          sizeTag.textContent = formatBytes(item.size);
+          el.appendChild(sizeTag);
+        }
         const badge = document.createElement("div");
         badge.className = "tile-badge";
         badge.textContent = item.filename;
@@ -773,7 +801,7 @@
         if (thumb) {
           thumb.innerHTML = "";
           const img = document.createElement("img");
-          img.src = item.objectURL;
+          img.src = previewSrc;
           thumb.appendChild(img);
         }
       }
@@ -836,11 +864,22 @@
           tile.dataset.itemId = item.id;
           tile.addEventListener("click", () => openLightbox(idx));
 
-          if (item.objectURL && item.kind === "image") {
+          const previewSrc = item.thumbURL || (item.kind === "image" ? item.objectURL : null);
+          if (previewSrc) {
             const img = document.createElement("img");
-            img.src = item.objectURL;
+            img.src = previewSrc;
             img.alt = item.filename;
             tile.appendChild(img);
+            if (item.kind === "video") {
+              const play = document.createElement("div");
+              play.className = "play-pill";
+              play.textContent = "▶";
+              tile.appendChild(play);
+              const sizeTag = document.createElement("div");
+              sizeTag.className = "tile-size";
+              sizeTag.textContent = formatBytes(item.size);
+              tile.appendChild(sizeTag);
+            }
             const badge = document.createElement("div");
             badge.className = "tile-badge";
             badge.textContent = item.filename;
@@ -937,9 +976,22 @@
       lightbox.classList.remove("hidden");
 
       if (!item.objectURL) {
-        lbStage.innerHTML = `<div class="lb-loading">Downloading &amp; decrypting ${item.filename} (${formatBytes(item.size)})…</div>`;
+        lbStage.innerHTML = `<div class="lb-loading" id="lb-dl-msg">Downloading ${item.filename} (${formatBytes(item.size)})…</div>`;
         try {
-          await ensureItemDecrypted(item);
+          await ensureItemDecrypted(item, (received, total) => {
+            if (currentLightboxIndex !== index) return;
+            const msgEl = document.getElementById("lb-dl-msg");
+            if (!msgEl) return;
+            const denom = total || item.size;
+            if (denom > 0) {
+              const pct = Math.min(100, Math.round((received / denom) * 100));
+              msgEl.textContent = pct >= 100
+                ? `Decrypting ${item.filename}…`
+                : `Downloading ${pct}% · ${formatBytes(received)} / ${formatBytes(denom)}`;
+            } else {
+              msgEl.textContent = `Downloading ${formatBytes(received)}…`;
+            }
+          });
           updateThumbnailElement(item);
         } catch (err) {
           if (currentLightboxIndex === index) {

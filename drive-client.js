@@ -95,15 +95,48 @@ export async function ensureVaultFolder() {
 export async function listVaultFiles() {
   const folderId = await ensureVaultFolder();
   const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
-  const url = `${DRIVE_API}/files?q=${q}&fields=files(id,name,size,modifiedTime)&orderBy=modifiedTime desc&pageSize=200`;
+  const url = `${DRIVE_API}/files?q=${q}&fields=files(id,name,size,modifiedTime)&orderBy=modifiedTime desc&pageSize=400`;
   const res = await driveFetch(url);
   const data = await res.json();
-  return (data.files || []).filter((f) => f.name.toLowerCase().endsWith(".scvault"));
+  const all = data.files || [];
+  const thumbsByBase = {};
+  for (const f of all) {
+    if (f.name.toLowerCase().endsWith(".scthumb")) {
+      const base = f.name.slice(0, -8); // strip ".scthumb"
+      thumbsByBase[base] = f.id;
+    }
+  }
+  return all
+    .filter((f) => f.name.toLowerCase().endsWith(".scvault"))
+    .map((f) => {
+      const base = f.name.slice(0, -8); // strip ".scvault"
+      return { ...f, thumbId: thumbsByBase[base] || null };
+    });
 }
 
-export async function downloadVaultFile(fileId) {
+export async function downloadVaultFile(fileId, onProgress = null) {
   const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`);
-  return res.arrayBuffer();
+  if (!onProgress || !res.body) {
+    return res.arrayBuffer();
+  }
+  const total = Number(res.headers.get("Content-Length") || 0);
+  const reader = res.body.getReader();
+  const chunks = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    onProgress(received, total);
+  }
+  const out = new Uint8Array(received);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out.buffer;
 }
 
 export async function uploadVaultFile(vaultFilename, encryptedUint8Array) {
