@@ -334,8 +334,22 @@
     }
     .lb-loading {
       text-align: center;
-      color: rgba(255, 255, 255, 0.8);
+      color: rgba(255, 255, 255, 0.88);
       font-size: 14px;
+      width: min(320px, 85%);
+    }
+    .lb-bar {
+      margin-top: 12px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+    }
+    .lb-bar-fill {
+      height: 100%;
+      width: 4%;
+      background: var(--accent);
+      transition: width 0.12s linear;
     }
     .lb-nav {
       display: flex;
@@ -976,19 +990,22 @@
       lightbox.classList.remove("hidden");
 
       if (!item.objectURL) {
-        lbStage.innerHTML = `<div class="lb-loading" id="lb-dl-msg">Downloading ${item.filename} (${formatBytes(item.size)})…</div>`;
+        lbStage.innerHTML = `<div class="lb-loading"><div id="lb-dl-msg">Downloading ${item.filename} (${formatBytes(item.size)})…</div><div class="lb-bar"><div id="lb-dl-fill" class="lb-bar-fill"></div></div></div>`;
         try {
           await ensureItemDecrypted(item, (received, total) => {
             if (currentLightboxIndex !== index) return;
             const msgEl = document.getElementById("lb-dl-msg");
-            if (!msgEl) return;
+            const fillEl = document.getElementById("lb-dl-fill");
             const denom = total || item.size;
             if (denom > 0) {
               const pct = Math.min(100, Math.round((received / denom) * 100));
-              msgEl.textContent = pct >= 100
-                ? `Decrypting ${item.filename}…`
-                : `Downloading ${pct}% · ${formatBytes(received)} / ${formatBytes(denom)}`;
-            } else {
+              if (fillEl) fillEl.style.width = `${Math.max(4, pct)}%`;
+              if (msgEl) {
+                msgEl.textContent = pct >= 100
+                  ? `Decrypting ${item.filename}…`
+                  : `Downloading ${pct}% · ${formatBytes(received)} / ${formatBytes(denom)}`;
+              }
+            } else if (msgEl) {
               msgEl.textContent = `Downloading ${formatBytes(received)}…`;
             }
           });
@@ -1020,6 +1037,31 @@
         vid.playsInline = true;
         vid.autoplay = true;
         lbStage.appendChild(vid);
+
+        // If this video didn't have a .scthumb on Drive yet, capture one frame & upload it (~15KB) for future instant thumbnails!
+        if (!item.thumbId && !item.thumbURL && !item.isLocalOnly && activeMasterPassword) {
+          vid.addEventListener("loadeddata", () => {
+            try {
+              const canvas = document.createElement("canvas");
+              const scale = Math.min(1, 320 / Math.max(vid.videoWidth || 320, vid.videoHeight || 320));
+              canvas.width = Math.max(1, Math.round((vid.videoWidth || 320) * scale));
+              canvas.height = Math.max(1, Math.round((vid.videoHeight || 180) * scale));
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+              canvas.toBlob(async (jpgBlob) => {
+                if (!jpgBlob) return;
+                item.thumbURL = URL.createObjectURL(jpgBlob);
+                updateThumbnailElement(item);
+                try {
+                  const jpgBuf = await jpgBlob.arrayBuffer();
+                  const encThumb = await encryptVaultBytes(jpgBuf, `${item.filename}.jpg`, "image/jpeg", activeMasterPassword);
+                  const created = await uploadVaultFile(`${item.filename}.scthumb`, encThumb);
+                  item.thumbId = created.id;
+                } catch {}
+              }, "image/jpeg", 0.72);
+            } catch {}
+          }, { once: true });
+        }
       } else if (item.mimeType === "application/pdf") {
         const iframe = document.createElement("iframe");
         iframe.src = item.objectURL;
