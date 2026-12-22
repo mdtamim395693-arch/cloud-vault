@@ -1,5 +1,5 @@
-const CACHE_NAME = "cloud-vault-v1";
-const ASSETS = ["./", "./index.html", "./vault-crypto.js", "./manifest.webmanifest"];
+const CACHE_NAME = "cloud-vault-v2";
+const ASSETS = ["./", "./index.html", "./vault-crypto.js", "./drive-client.js", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -18,6 +18,9 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (event.request.url.startsWith("https://www.googleapis.com") || event.request.url.startsWith("https://accounts.google.com")) {
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
