@@ -557,19 +557,31 @@
     let thumbLoadSessionId = 0;
 
     async function syncSessionToServiceWorker() {
-      if (!("serviceWorker" in navigator)) return;
-      const reg = await navigator.serviceWorker.ready.catch(() => null);
-      const sw = navigator.serviceWorker.controller || reg?.active;
-      if (!sw) return;
-      if (activeMasterKeyBytes && getAccessToken()) {
-        sw.postMessage({
-          type: "SET_SESSION",
-          accessToken: getAccessToken(),
-          masterKeyBytes: Array.from(activeMasterKeyBytes),
-        });
-      } else {
-        sw.postMessage({ type: "CLEAR_SESSION" });
-      }
+      if (!("serviceWorker" in navigator)) return false;
+      const sw = navigator.serviceWorker.controller;
+      if (!sw) return false;
+      const payload = activeMasterKeyBytes && getAccessToken()
+        ? {
+            type: "SET_SESSION",
+            accessToken: getAccessToken(),
+            masterKeyBytes: Array.from(activeMasterKeyBytes),
+          }
+        : { type: "CLEAR_SESSION" };
+
+      return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => resolve(false), 1200);
+        channel.port1.onmessage = (e) => {
+          clearTimeout(timer);
+          resolve(Boolean(e.data && e.data.ok && e.data.version >= 10));
+        };
+        try {
+          sw.postMessage(payload, [channel.port2]);
+        } catch {
+          clearTimeout(timer);
+          resolve(false);
+        }
+      });
     }
 
     const savedClientId = DEFAULT_CLIENT_ID || localStorage.getItem("scvault_google_client_id") || "";
@@ -1054,28 +1066,44 @@
 
       lightbox.classList.remove("hidden");
 
-      // For SCVAULT2 videos when Service Worker is active, stream directly via HTTP 206 Range requests (instant playback & seeking!)
-      if (!item.objectURL && item.kind === "video" && !item.isLocalOnly && activeMasterKeyBytes && navigator.serviceWorker?.controller) {
+      // For SCVAULT2 videos when Service Worker v10+ is active, stream directly via HTTP 206 Range requests
+      // with automatic fallback to decrypted download if the browser rejects SW streaming.
+      if (!item.objectURL && item.kind === "video" && !item.isLocalOnly && activeMasterKeyBytes) {
         try {
-          const magicProbe = await downloadVaultByteRange(item.id, 0, 7);
-          if (isV2Bytes(magicProbe)) {
-            if (currentLightboxIndex !== index) return;
-            await syncSessionToServiceWorker();
-            lbSub.textContent = `${formatBytes(item.size)} · Streaming AES-256`;
-            lbSave.disabled = false;
-            lbStage.innerHTML = "";
-            const vid = document.createElement("video");
-            vid.src = `./stream/${encodeURIComponent(item.id)}`;
-            vid.controls = true;
-            vid.playsInline = true;
-            vid.autoplay = true;
-            lbStage.appendChild(vid);
-            return;
+          const swReady = await syncSessionToServiceWorker();
+          if (swReady) {
+            const magicProbe = await downloadVaultByteRange(item.id, 0, 7);
+            if (isV2Bytes(magicProbe)) {
+              if (currentLightboxIndex !== index) return;
+              lbSub.textContent = `${formatBytes(item.size)} · Streaming AES-256`;
+              lbSave.disabled = false;
+              lbStage.innerHTML = "";
+              const vid = document.createElement("video");
+              vid.src = `./stream/${encodeURIComponent(item.id)}`;
+              vid.controls = true;
+              vid.playsInline = true;
+              vid.autoplay = true;
+              vid.addEventListener("error", () => {
+                if (currentLightboxIndex === index && !item.objectURL) {
+                  // Seamless fallback to full decrypted download if browser fails SW stream
+                  openLightboxWithFullDownload(index);
+                }
+              }, { once: true });
+              lbStage.appendChild(vid);
+              return;
+            }
           }
         } catch {
-          // Fall through to full download if probe fails
+          // Fall through to full download
         }
       }
+
+      await openLightboxWithFullDownload(index);
+    }
+
+    async function openLightboxWithFullDownload(index) {
+      if (index < 0 || index >= vaultItems.length) return;
+      const item = vaultItems[index];
 
       if (!item.objectURL) {
         lbStage.innerHTML = `<div class="lb-loading"><div id="lb-dl-msg">Downloading ${item.filename} (${formatBytes(item.size)})…</div><div class="lb-bar"><div id="lb-dl-fill" class="lb-bar-fill"></div></div></div>`;

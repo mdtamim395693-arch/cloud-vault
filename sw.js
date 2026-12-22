@@ -1,4 +1,5 @@
-const CACHE_NAME = "cloud-vault-v9";
+const CACHE_NAME = "cloud-vault-v10";
+const SW_STREAM_VERSION = 10;
 const ASSETS = [
   "./",
   "./index.html",
@@ -42,9 +43,15 @@ self.addEventListener("message", (event) => {
       masterKeyBytes: new Uint8Array(msg.masterKeyBytes),
     };
     headerCache.clear();
+    if (event.ports && event.ports[0]) {
+      event.ports[0].postMessage({ ok: true, version: SW_STREAM_VERSION });
+    }
   } else if (msg.type === "CLEAR_SESSION") {
     swSession = null;
     headerCache.clear();
+    if (event.ports && event.ports[0]) {
+      event.ports[0].postMessage({ ok: true });
+    }
   }
 });
 
@@ -146,18 +153,20 @@ async function handleStreamRequest(request, fileId) {
     }
 
     const rangeHeader = request.headers.get("Range");
+    const maxWindowBytes = header.chunkSize * 8; // Cap every 206 response to 2 MB (8 chunks) for fast start & low RAM
     let start = 0;
-    let end = Math.min(total - 1, header.chunkSize * 4 - 1); // Cap open-ended requests to ~1 MB (4 chunks)
+    let end = Math.min(total - 1, maxWindowBytes - 1);
 
     if (rangeHeader) {
       const m = /^bytes=(\d+)-(\d*)$/i.exec(rangeHeader.trim());
       if (m) {
         start = Number(m[1]);
         if (m[2] !== "") {
-          end = Math.min(total - 1, Number(m[2]));
+          const requestedEnd = Math.min(total - 1, Number(m[2]));
+          // Keep tiny probes like 0-1 exact, but cap huge ranges like 0-50000000 to 2 MB chunks
+          end = Math.min(requestedEnd, start + maxWindowBytes - 1);
         } else {
-          // Open-ended Range (e.g. bytes=0-): serve up to 4 chunks (1 MB) so video starts immediately & buffers smoothly
-          end = Math.min(total - 1, start + header.chunkSize * 4 - 1);
+          end = Math.min(total - 1, start + maxWindowBytes - 1);
         }
       }
     }
