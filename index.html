@@ -41,18 +41,18 @@
       -webkit-font-smoothing: antialiased;
     }
     .wrap {
-      max-width: 560px;
-      margin: 14px auto 0;
+      max-width: 680px;
+      margin: 12px auto 0;
     }
     header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       gap: 12px;
       margin-bottom: 16px;
     }
     h1 {
-      margin: 0 0 3px;
+      margin: 0 0 2px;
       font-size: 22px;
       font-weight: 600;
       letter-spacing: -0.02em;
@@ -154,22 +154,123 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+      align-items: center;
+    }
     .status {
       font-size: 13px;
       color: var(--muted);
-      margin-top: 10px;
+      margin-top: 8px;
       min-height: 18px;
     }
     .status.error { color: var(--danger); }
+
+    /* Gallery Grid */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .tile {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tile img,
+    .tile video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .tile-badge {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      right: 6px;
+      background: rgba(0, 0, 0, 0.62);
+      color: #fff;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .play-pill {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.6);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      padding-left: 2px;
+    }
+    .doc-tile {
+      padding: 10px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .doc-ext {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    /* List View */
     .file-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 0;
+      padding: 8px 0;
       border-top: 1px solid var(--border);
+      cursor: pointer;
     }
     .file-row:first-child { border-top: 0; padding-top: 0; }
+    .list-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .list-thumb img,
+    .list-thumb video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
     .fname {
       font-size: 14px;
       font-weight: 500;
@@ -179,37 +280,87 @@
       font-size: 12px;
       color: var(--muted);
     }
-    .actions {
+
+    /* Fullscreen Slide Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(0, 0, 0, 0.96);
+      color: #fff;
       display: flex;
-      gap: 6px;
-      flex-shrink: 0;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 12px) 12px env(safe-area-inset-bottom, 16px);
     }
-    .preview {
-      margin-top: 12px;
-      border-radius: 8px;
+    .lightbox.hidden { display: none; }
+    .lb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 4px 12px;
+    }
+    .lb-title {
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
       overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--bg);
+      text-overflow: ellipsis;
     }
-    .preview img,
-    .preview video {
-      display: block;
+    .lb-sub {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+    }
+    .lb-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      touch-action: pan-y;
+    }
+    .lb-stage img,
+    .lb-stage video {
       max-width: 100%;
-      max-height: 440px;
-      margin: 0 auto;
+      max-height: 100%;
+      border-radius: 6px;
+      object-fit: contain;
     }
-    .preview iframe {
+    .lb-stage iframe {
       width: 100%;
-      height: 480px;
+      height: 100%;
       border: 0;
+      background: #fff;
+      border-radius: 6px;
     }
+    .lb-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      gap: 10px;
+    }
+    .lb-btn {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .lb-btn:disabled { opacity: 0.3; cursor: default; }
+    .lb-btn.danger { color: #ff6961; }
+
     .note {
       font-size: 12px;
       color: var(--muted);
       text-align: center;
       margin-top: 16px;
     }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -217,7 +368,7 @@
     <header>
       <div>
         <h1>Cloud Vault</h1>
-        <p class="sub">AES-256-GCM encrypted Google Drive vault · 100% client-side.</p>
+        <p class="sub">AES-256-GCM Google Drive Vault · 100% client-side.</p>
       </div>
       <button id="btn-lock-top" class="secondary hidden" type="button">Lock</button>
     </header>
@@ -227,35 +378,46 @@
       <button id="tab-local" class="tab" type="button">Local File</button>
     </div>
 
-    <!-- GOOGLE DRIVE MODE -->
+    <!-- STEP 1: CONNECT GOOGLE DRIVE -->
     <section id="panel-drive">
-      <div id="drive-setup-card" class="card">
+      <div id="drive-connect-card" class="card">
         <div id="client-id-wrap">
-          <label for="google-client-id">Google OAuth Client ID (one-time setup)</label>
-          <input id="google-client-id" type="text" placeholder="123456789-xxxx.apps.googleusercontent.com" />
+          <label for="google-client-id">Google OAuth Client ID</label>
+          <input id="google-client-id" type="text" placeholder="xxxx.apps.googleusercontent.com" />
         </div>
         <button id="btn-connect-drive" class="primary" type="button">Connect Google Drive</button>
         <div id="drive-connect-status" class="status"></div>
       </div>
 
-      <div id="drive-connected-card" class="card hidden">
-        <div class="row-between" style="margin-bottom: 12px;">
+      <!-- STEP 2: ENTER MASTER PASSWORD TO UNLOCK -->
+      <div id="drive-unlock-card" class="card hidden">
+        <div style="margin-bottom: 12px;">
+          <strong style="font-size: 15px;">Unlock Cloud Vault</strong>
+          <div id="drive-locked-count" class="fmeta">Connected to Google Drive</div>
+        </div>
+        <label for="drive-master-pass">Master Password</label>
+        <input id="drive-master-pass" type="password" autocomplete="off" placeholder="Enter your Master Password" />
+        <button id="btn-unlock-drive" class="primary" type="button">Unlock &amp; Load Gallery</button>
+        <div id="drive-unlock-status" class="status"></div>
+      </div>
+
+      <!-- STEP 3: UNLOCKED GALLERY / LIST -->
+      <div id="drive-gallery-card" class="card hidden">
+        <div class="row-between" style="margin-bottom: 10px;">
           <div>
-            <strong style="font-size: 14px;">Google Drive · CloudVault</strong>
-            <div id="drive-count" class="fmeta">Connected</div>
+            <strong style="font-size: 14px;">CloudVault</strong>
+            <div id="drive-gallery-count" class="fmeta"></div>
           </div>
           <div class="actions">
+            <button id="btn-toggle-view" class="secondary" type="button">List</button>
             <button id="btn-refresh-drive" class="secondary" type="button">Refresh</button>
             <button id="btn-upload-trigger" class="secondary" type="button">Upload</button>
             <input id="drive-upload-input" type="file" multiple class="hidden" />
           </div>
         </div>
 
-        <label for="drive-master-pass">Master Password (used to view &amp; upload encrypted files)</label>
-        <input id="drive-master-pass" type="password" autocomplete="off" placeholder="Enter your Private Vault Master Password" />
-
-        <div id="drive-status" class="status" style="margin-top: 0; margin-bottom: 10px;"></div>
-        <div id="drive-files-list"></div>
+        <div id="drive-status" class="status" style="margin-top: 0; margin-bottom: 6px;"></div>
+        <div id="drive-items-container"></div>
       </div>
     </section>
 
@@ -263,34 +425,38 @@
     <section id="panel-local" class="card hidden">
       <label for="dec-files">Select local .scvault file(s)</label>
       <input id="dec-files" type="file" multiple accept=".scvault,*/*" />
-
       <label for="dec-pass">Master Password</label>
       <input id="dec-pass" type="password" autocomplete="off" placeholder="Enter your password" />
-
       <button id="btn-decrypt" class="primary" type="button">Decrypt Locally</button>
       <div id="dec-status" class="status"></div>
     </section>
 
-    <!-- SHARED PREVIEW CARD -->
-    <section id="preview-card" class="card hidden">
-      <div class="row-between" style="margin-bottom: 8px;">
-        <div>
-          <div id="preview-name" class="fname"></div>
-          <div id="preview-meta" class="fmeta"></div>
-        </div>
-        <div class="actions">
-          <button id="btn-save-preview" class="secondary" type="button">Save</button>
-          <button id="btn-close-preview" class="secondary" type="button">Close</button>
-        </div>
-      </div>
-      <div id="preview-box" class="preview"></div>
-    </section>
+    <p class="note">Swipe left/right in fullscreen to slide through photos &amp; videos · Zero servers.</p>
+  </div>
 
-    <p class="note">Files are encrypted with AES-256-GCM on your device before reaching Google Drive.</p>
+  <!-- FULLSCREEN SLIDE LIGHTBOX -->
+  <div id="lightbox" class="lightbox hidden">
+    <div class="lb-top">
+      <div style="min-width: 0;">
+        <div id="lb-title" class="lb-title"></div>
+        <div id="lb-sub" class="lb-sub"></div>
+      </div>
+      <div class="actions">
+        <button id="lb-save" class="lb-btn" type="button">Save</button>
+        <button id="lb-delete" class="lb-btn danger" type="button">Delete</button>
+        <button id="lb-close" class="lb-btn" type="button">Done</button>
+      </div>
+    </div>
+    <div id="lb-stage" class="lb-stage"></div>
+    <div class="lb-nav">
+      <button id="lb-prev" class="lb-btn" type="button">‹ Prev</button>
+      <span id="lb-counter" class="lb-sub"></span>
+      <button id="lb-next" class="lb-btn" type="button">Next ›</button>
+    </div>
   </div>
 
   <script type="module">
-    import { encryptVaultBytes, decryptVaultBytes, randomVaultFilename } from "./vault-crypto.js";
+    import { encryptVaultBytes, decryptVaultBytes } from "./vault-crypto.js";
     import {
       requestDriveAccess,
       listVaultFiles,
@@ -300,7 +466,6 @@
       clearSession,
     } from "./drive-client.js";
 
-    // Built-in Google OAuth Client ID (public, restricted to authorized origins + Test Users).
     const DEFAULT_CLIENT_ID = "830424708043-t29houe992pi2im3icpg28ijci4ehl5e.apps.googleusercontent.com";
 
     if ("serviceWorker" in navigator) {
@@ -316,13 +481,20 @@
     const clientIdWrap = document.getElementById("client-id-wrap");
     const clientIdInput = document.getElementById("google-client-id");
     const btnConnectDrive = document.getElementById("btn-connect-drive");
+    const driveConnectCard = document.getElementById("drive-connect-card");
     const driveConnectStatus = document.getElementById("drive-connect-status");
-    const driveSetupCard = document.getElementById("drive-setup-card");
-    const driveConnectedCard = document.getElementById("drive-connected-card");
-    const driveCount = document.getElementById("drive-count");
+
+    const driveUnlockCard = document.getElementById("drive-unlock-card");
+    const driveLockedCount = document.getElementById("drive-locked-count");
     const driveMasterPass = document.getElementById("drive-master-pass");
+    const btnUnlockDrive = document.getElementById("btn-unlock-drive");
+    const driveUnlockStatus = document.getElementById("drive-unlock-status");
+
+    const driveGalleryCard = document.getElementById("drive-gallery-card");
+    const driveGalleryCount = document.getElementById("drive-gallery-count");
     const driveStatus = document.getElementById("drive-status");
-    const driveFilesList = document.getElementById("drive-files-list");
+    const driveItemsContainer = document.getElementById("drive-items-container");
+    const btnToggleView = document.getElementById("btn-toggle-view");
     const btnRefreshDrive = document.getElementById("btn-refresh-drive");
     const btnUploadTrigger = document.getElementById("btn-upload-trigger");
     const driveUploadInput = document.getElementById("drive-upload-input");
@@ -332,24 +504,29 @@
     const btnDecrypt = document.getElementById("btn-decrypt");
     const decStatus = document.getElementById("dec-status");
 
-    const previewCard = document.getElementById("preview-card");
-    const previewName = document.getElementById("preview-name");
-    const previewMeta = document.getElementById("preview-meta");
-    const previewBox = document.getElementById("preview-box");
-    const btnSavePreview = document.getElementById("btn-save-preview");
-    const btnClosePreview = document.getElementById("btn-close-preview");
+    const lightbox = document.getElementById("lightbox");
+    const lbTitle = document.getElementById("lb-title");
+    const lbSub = document.getElementById("lb-sub");
+    const lbStage = document.getElementById("lb-stage");
+    const lbCounter = document.getElementById("lb-counter");
+    const lbPrev = document.getElementById("lb-prev");
+    const lbNext = document.getElementById("lb-next");
+    const lbSave = document.getElementById("lb-save");
+    const lbDelete = document.getElementById("lb-delete");
+    const lbClose = document.getElementById("lb-close");
 
-    let currentPreviewURL = null;
-    let currentPreviewBlob = null;
-    let currentPreviewFilename = "";
-    let driveFiles = [];
+    let activeMasterPassword = "";
+    let viewMode = "grid"; // "grid" | "list"
+    let remoteDriveFiles = [];
+    // Array of { id, vaultName, filename, mimeType, size, blob, objectURL, isLocalOnly }
+    let unlockedItems = [];
+    let currentLightboxIndex = -1;
+    let touchStartX = 0;
 
     const savedClientId = DEFAULT_CLIENT_ID || localStorage.getItem("scvault_google_client_id") || "";
     if (savedClientId) {
       clientIdInput.value = savedClientId;
-      if (DEFAULT_CLIENT_ID) {
-        clientIdWrap.classList.add("hidden");
-      }
+      if (DEFAULT_CLIENT_ID) clientIdWrap.classList.add("hidden");
     }
 
     function formatBytes(n) {
@@ -359,53 +536,13 @@
       return `${(num / (1024 * 1024)).toFixed(2)} MB`;
     }
 
-    function clearPreview() {
-      if (currentPreviewURL) {
-        URL.revokeObjectURL(currentPreviewURL);
-        currentPreviewURL = null;
+    function clearUnlockedItems() {
+      for (const item of unlockedItems) {
+        if (item.objectURL) URL.revokeObjectURL(item.objectURL);
       }
-      currentPreviewBlob = null;
-      currentPreviewFilename = "";
-      previewBox.innerHTML = "";
-      previewCard.classList.add("hidden");
-    }
-
-    function showPreview(result) {
-      clearPreview();
-      const blob = new Blob([result.data], { type: result.mimeType });
-      const objURL = URL.createObjectURL(blob);
-      currentPreviewURL = objURL;
-      currentPreviewBlob = blob;
-      currentPreviewFilename = result.filename;
-
-      previewName.textContent = result.filename;
-      previewMeta.textContent = `${formatBytes(result.data.byteLength)} · ${result.mimeType}`;
-
-      if (result.mimeType.startsWith("image/")) {
-        const img = document.createElement("img");
-        img.src = objURL;
-        previewBox.appendChild(img);
-      } else if (result.mimeType.startsWith("video/")) {
-        const vid = document.createElement("video");
-        vid.src = objURL;
-        vid.controls = true;
-        vid.playsInline = true;
-        previewBox.appendChild(vid);
-      } else if (result.mimeType === "application/pdf") {
-        const iframe = document.createElement("iframe");
-        iframe.src = objURL;
-        previewBox.appendChild(iframe);
-      } else {
-        const p = document.createElement("p");
-        p.style.padding = "16px";
-        p.style.margin = "0";
-        p.style.fontSize = "13px";
-        p.style.color = "var(--muted)";
-        p.textContent = "Preview not available for this file type. Tap Save to open it.";
-        previewBox.appendChild(p);
-      }
-      previewCard.classList.remove("hidden");
-      previewCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      unlockedItems = [];
+      driveItemsContainer.innerHTML = "";
+      closeLightbox();
     }
 
     function triggerDownload(blob, filename) {
@@ -419,32 +556,13 @@
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
-    btnSavePreview.addEventListener("click", () => {
-      if (currentPreviewBlob) triggerDownload(currentPreviewBlob, currentPreviewFilename);
-    });
-    btnClosePreview.addEventListener("click", clearPreview);
-
-    btnLockTop.addEventListener("click", () => {
-      clearPreview();
-      clearSession();
-      driveMasterPass.value = "";
-      decPass.value = "";
-      driveFiles = [];
-      driveFilesList.innerHTML = "";
-      driveConnectedCard.classList.add("hidden");
-      driveSetupCard.classList.remove("hidden");
-      btnLockTop.classList.add("hidden");
-      driveConnectStatus.textContent = "Locked.";
-      driveConnectStatus.classList.remove("error");
-    });
-
+    // Tabs
     tabDrive.addEventListener("click", () => {
       tabDrive.classList.add("active");
       tabLocal.classList.remove("active");
       panelDrive.classList.remove("hidden");
       panelLocal.classList.add("hidden");
     });
-
     tabLocal.addEventListener("click", () => {
       tabLocal.classList.add("active");
       tabDrive.classList.remove("active");
@@ -452,105 +570,27 @@
       panelDrive.classList.add("hidden");
     });
 
-    function renderDriveFiles() {
-      driveFilesList.innerHTML = "";
-      driveCount.textContent = `${driveFiles.length} encrypted file(s) in Google Drive / CloudVault`;
+    // Lock everything
+    btnLockTop.addEventListener("click", () => {
+      clearUnlockedItems();
+      clearSession();
+      activeMasterPassword = "";
+      driveMasterPass.value = "";
+      decPass.value = "";
+      remoteDriveFiles = [];
+      driveGalleryCard.classList.add("hidden");
+      driveUnlockCard.classList.add("hidden");
+      driveConnectCard.classList.remove("hidden");
+      btnLockTop.classList.add("hidden");
+      driveConnectStatus.textContent = "Locked.";
+      driveConnectStatus.classList.remove("error");
+    });
 
-      if (!driveFiles.length) {
-        const empty = document.createElement("div");
-        empty.className = "fmeta";
-        empty.style.padding = "12px 0";
-        empty.textContent = "No encrypted files yet. Tap Upload to encrypt and save files to Google Drive.";
-        driveFilesList.appendChild(empty);
-        return;
-      }
-
-      for (const file of driveFiles) {
-        const row = document.createElement("div");
-        row.className = "file-row";
-
-        const left = document.createElement("div");
-        const nameEl = document.createElement("div");
-        nameEl.className = "fname";
-        nameEl.textContent = file.name;
-        const dateStr = file.modifiedTime ? new Date(file.modifiedTime).toLocaleDateString() : "";
-        const metaEl = document.createElement("div");
-        metaEl.className = "fmeta";
-        metaEl.textContent = `${formatBytes(file.size)} · ${dateStr}`;
-        left.append(nameEl, metaEl);
-
-        const actions = document.createElement("div");
-        actions.className = "actions";
-
-        const btnOpen = document.createElement("button");
-        btnOpen.className = "secondary";
-        btnOpen.textContent = "Open";
-        btnOpen.addEventListener("click", async () => {
-          const pw = driveMasterPass.value;
-          if (!pw) {
-            driveStatus.textContent = "Enter your Master Password above first.";
-            driveStatus.classList.add("error");
-            driveMasterPass.focus();
-            return;
-          }
-          btnOpen.disabled = true;
-          driveStatus.textContent = `Downloading & decrypting ${file.name}…`;
-          driveStatus.classList.remove("error");
-          try {
-            const buf = await downloadVaultFile(file.id);
-            const result = await decryptVaultBytes(buf, pw);
-            showPreview(result);
-            driveStatus.textContent = `Opened ${result.filename}`;
-          } catch (err) {
-            driveStatus.textContent = err.message || "Failed to open file.";
-            driveStatus.classList.add("error");
-          } finally {
-            btnOpen.disabled = false;
-          }
-        });
-
-        const btnDel = document.createElement("button");
-        btnDel.className = "danger";
-        btnDel.textContent = "Delete";
-        btnDel.addEventListener("click", async () => {
-          if (!confirm(`Delete ${file.name} from Google Drive?`)) return;
-          btnDel.disabled = true;
-          try {
-            await deleteVaultFile(file.id);
-            driveFiles = driveFiles.filter((f) => f.id !== file.id);
-            renderDriveFiles();
-            driveStatus.textContent = `Deleted ${file.name}`;
-            driveStatus.classList.remove("error");
-          } catch (err) {
-            driveStatus.textContent = err.message || "Delete failed.";
-            driveStatus.classList.add("error");
-            btnDel.disabled = false;
-          }
-        });
-
-        actions.append(btnOpen, btnDel);
-        row.append(left, actions);
-        driveFilesList.appendChild(row);
-      }
-    }
-
-    async function refreshDriveList() {
-      driveStatus.textContent = "Loading Google Drive files…";
-      driveStatus.classList.remove("error");
-      try {
-        driveFiles = await listVaultFiles();
-        renderDriveFiles();
-        driveStatus.textContent = "";
-      } catch (err) {
-        driveStatus.textContent = err.message || "Could not load Google Drive.";
-        driveStatus.classList.add("error");
-      }
-    }
-
+    // Step 1: Connect Google Drive
     btnConnectDrive.addEventListener("click", async () => {
       const clientId = clientIdInput.value.trim();
       if (!clientId) {
-        driveConnectStatus.textContent = "Paste your Google OAuth Client ID first.";
+        driveConnectStatus.textContent = "Enter Google Client ID first.";
         driveConnectStatus.classList.add("error");
         return;
       }
@@ -561,56 +601,364 @@
 
       try {
         await requestDriveAccess(clientId);
-        driveSetupCard.classList.add("hidden");
-        driveConnectedCard.classList.remove("hidden");
+        remoteDriveFiles = await listVaultFiles();
+        driveConnectCard.classList.add("hidden");
+        driveUnlockCard.classList.remove("hidden");
         btnLockTop.classList.remove("hidden");
-        driveConnectStatus.textContent = "";
-        await refreshDriveList();
+        driveLockedCount.textContent = `${remoteDriveFiles.length} encrypted file(s) ready in Google Drive`;
+        driveUnlockStatus.textContent = "";
+        driveMasterPass.focus();
       } catch (err) {
-        driveConnectStatus.textContent = err.message || "Google sign-in failed.";
+        driveConnectStatus.textContent = err.message || "Sign-in failed.";
         driveConnectStatus.classList.add("error");
       } finally {
         btnConnectDrive.disabled = false;
       }
     });
 
-    btnRefreshDrive.addEventListener("click", refreshDriveList);
+    // Step 2: Unlock with Master Password & decrypt all thumbnails
+    async function unlockAndLoadAll(password) {
+      clearUnlockedItems();
+      driveUnlockStatus.classList.remove("error");
+      driveStatus.classList.remove("error");
 
-    btnUploadTrigger.addEventListener("click", () => {
-      const pw = driveMasterPass.value;
-      if (pw.length < 6) {
-        driveStatus.textContent = "Enter your Master Password (min 6 characters) before uploading.";
-        driveStatus.classList.add("error");
-        driveMasterPass.focus();
+      if (!remoteDriveFiles.length) {
+        activeMasterPassword = password;
+        driveUnlockCard.classList.add("hidden");
+        driveGalleryCard.classList.remove("hidden");
+        renderGallery();
         return;
       }
-      driveUploadInput.value = "";
-      driveUploadInput.click();
+
+      btnUnlockDrive.disabled = true;
+      driveUnlockStatus.textContent = `Decrypting 0 / ${remoteDriveFiles.length}…`;
+
+      let decryptedAny = false;
+      let failedCount = 0;
+
+      for (let i = 0; i < remoteDriveFiles.length; i++) {
+        const f = remoteDriveFiles[i];
+        driveUnlockStatus.textContent = `Decrypting ${i + 1} / ${remoteDriveFiles.length}…`;
+        driveStatus.textContent = `Loading ${i + 1} / ${remoteDriveFiles.length}…`;
+        try {
+          const buf = await downloadVaultFile(f.id);
+          const result = await decryptVaultBytes(buf, password);
+          const blob = new Blob([result.data], { type: result.mimeType });
+          const objectURL = URL.createObjectURL(blob);
+          unlockedItems.push({
+            id: f.id,
+            vaultName: f.name,
+            filename: result.filename,
+            mimeType: result.mimeType,
+            size: result.data.byteLength,
+            blob,
+            objectURL,
+            isLocalOnly: false,
+          });
+          decryptedAny = true;
+        } catch {
+          failedCount++;
+        }
+      }
+
+      btnUnlockDrive.disabled = false;
+
+      if (!decryptedAny && failedCount > 0) {
+        driveUnlockStatus.textContent = "Wrong Master Password. Please try again.";
+        driveUnlockStatus.classList.add("error");
+        return;
+      }
+
+      activeMasterPassword = password;
+      driveUnlockStatus.textContent = "";
+      driveUnlockCard.classList.add("hidden");
+      driveGalleryCard.classList.remove("hidden");
+      driveStatus.textContent = failedCount > 0 ? `Skipped ${failedCount} file(s) encrypted with a different password.` : "";
+      renderGallery();
+    }
+
+    btnUnlockDrive.addEventListener("click", () => {
+      const pw = driveMasterPass.value;
+      if (!pw) {
+        driveUnlockStatus.textContent = "Please enter your Master Password.";
+        driveUnlockStatus.classList.add("error");
+        return;
+      }
+      unlockAndLoadAll(pw);
     });
 
-    async function uploadFilesToDrive(files) {
-      const pw = driveMasterPass.value;
-      if (!files.length) return;
-      if (pw.length < 6) {
-        driveStatus.textContent = "Enter your Master Password (min 6 characters) before uploading.";
+    driveMasterPass.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") btnUnlockDrive.click();
+    });
+
+    btnToggleView.addEventListener("click", () => {
+      viewMode = viewMode === "grid" ? "list" : "grid";
+      btnToggleView.textContent = viewMode === "grid" ? "List" : "Grid";
+      renderGallery();
+    });
+
+    btnRefreshDrive.addEventListener("click", async () => {
+      if (!activeMasterPassword) return;
+      driveStatus.textContent = "Refreshing from Google Drive…";
+      try {
+        remoteDriveFiles = await listVaultFiles();
+        await unlockAndLoadAll(activeMasterPassword);
+      } catch (err) {
+        driveStatus.textContent = err.message || "Refresh failed.";
         driveStatus.classList.add("error");
-        driveMasterPass.focus();
+      }
+    });
+
+    function renderGallery() {
+      driveItemsContainer.innerHTML = "";
+      driveGalleryCount.textContent = `${unlockedItems.length} item(s) unlocked`;
+
+      if (!unlockedItems.length) {
+        const empty = document.createElement("div");
+        empty.className = "fmeta";
+        empty.style.padding = "18px 0";
+        empty.style.textAlign = "center";
+        empty.textContent = "No files yet. Tap Upload to encrypt & save photos, videos, or PDFs.";
+        driveItemsContainer.appendChild(empty);
         return;
       }
 
+      if (viewMode === "grid") {
+        const grid = document.createElement("div");
+        grid.className = "gallery-grid";
+
+        unlockedItems.forEach((item, idx) => {
+          const tile = document.createElement("div");
+          tile.className = "tile";
+          tile.addEventListener("click", () => openLightbox(idx));
+
+          if (item.mimeType.startsWith("image/")) {
+            const img = document.createElement("img");
+            img.src = item.objectURL;
+            img.alt = item.filename;
+            tile.appendChild(img);
+          } else if (item.mimeType.startsWith("video/")) {
+            const vid = document.createElement("video");
+            vid.src = item.objectURL + "#t=0.5";
+            vid.muted = true;
+            vid.playsInline = true;
+            vid.preload = "metadata";
+            tile.appendChild(vid);
+            const play = document.createElement("div");
+            play.className = "play-pill";
+            play.textContent = "▶";
+            tile.appendChild(play);
+          } else {
+            const doc = document.createElement("div");
+            doc.className = "doc-tile";
+            const ext = item.filename.includes(".") ? item.filename.split(".").pop() : "FILE";
+            doc.innerHTML = `<div class="doc-ext">${ext}</div><div>${item.filename}</div>`;
+            tile.appendChild(doc);
+          }
+
+          if (item.mimeType.startsWith("image/") || item.mimeType.startsWith("video/")) {
+            const badge = document.createElement("div");
+            badge.className = "tile-badge";
+            badge.textContent = item.filename;
+            tile.appendChild(badge);
+          }
+
+          grid.appendChild(tile);
+        });
+        driveItemsContainer.appendChild(grid);
+      } else {
+        unlockedItems.forEach((item, idx) => {
+          const row = document.createElement("div");
+          row.className = "file-row";
+          row.addEventListener("click", () => openLightbox(idx));
+
+          const left = document.createElement("div");
+          left.style.display = "flex";
+          left.style.alignItems = "center";
+          left.style.gap = "10px";
+          left.style.minWidth = "0";
+
+          const thumb = document.createElement("div");
+          thumb.className = "list-thumb";
+          if (item.mimeType.startsWith("image/")) {
+            const img = document.createElement("img");
+            img.src = item.objectURL;
+            thumb.appendChild(img);
+          } else if (item.mimeType.startsWith("video/")) {
+            const vid = document.createElement("video");
+            vid.src = item.objectURL + "#t=0.5";
+            vid.muted = true;
+            vid.playsInline = true;
+            vid.preload = "metadata";
+            thumb.appendChild(vid);
+          } else {
+            thumb.textContent = (item.filename.split(".").pop() || "DOC").toUpperCase().slice(0, 4);
+          }
+
+          const info = document.createElement("div");
+          info.style.minWidth = "0";
+          const nameEl = document.createElement("div");
+          nameEl.className = "fname";
+          nameEl.textContent = item.filename;
+          const metaEl = document.createElement("div");
+          metaEl.className = "fmeta";
+          metaEl.textContent = formatBytes(item.size);
+          info.append(nameEl, metaEl);
+          left.append(thumb, info);
+
+          const openLbl = document.createElement("span");
+          openLbl.className = "fmeta";
+          openLbl.textContent = "›";
+
+          row.append(left, openLbl);
+          driveItemsContainer.appendChild(row);
+        });
+      }
+    }
+
+    // Lightbox Slide-by-Slide Viewer
+    function openLightbox(index) {
+      if (index < 0 || index >= unlockedItems.length) return;
+      currentLightboxIndex = index;
+      const item = unlockedItems[index];
+
+      lbTitle.textContent = item.filename;
+      lbSub.textContent = `${formatBytes(item.size)} · ${item.mimeType}`;
+      lbCounter.textContent = `${index + 1} / ${unlockedItems.length}`;
+      lbPrev.disabled = index === 0;
+      lbNext.disabled = index === unlockedItems.length - 1;
+      lbDelete.classList.toggle("hidden", item.isLocalOnly);
+
+      lbStage.innerHTML = "";
+      if (item.mimeType.startsWith("image/")) {
+        const img = document.createElement("img");
+        img.src = item.objectURL;
+        lbStage.appendChild(img);
+      } else if (item.mimeType.startsWith("video/")) {
+        const vid = document.createElement("video");
+        vid.src = item.objectURL;
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.autoplay = true;
+        lbStage.appendChild(vid);
+      } else if (item.mimeType === "application/pdf") {
+        const iframe = document.createElement("iframe");
+        iframe.src = item.objectURL;
+        lbStage.appendChild(iframe);
+      } else {
+        const div = document.createElement("div");
+        div.style.textAlign = "center";
+        div.style.color = "rgba(255,255,255,0.75)";
+        div.innerHTML = `<p>${item.filename}</p><p style="font-size:13px">Tap Save to open this file.</p>`;
+        lbStage.appendChild(div);
+      }
+
+      lightbox.classList.remove("hidden");
+    }
+
+    function closeLightbox() {
+      lbStage.innerHTML = "";
+      currentLightboxIndex = -1;
+      lightbox.classList.add("hidden");
+    }
+
+    lbClose.addEventListener("click", closeLightbox);
+    lbPrev.addEventListener("click", () => openLightbox(currentLightboxIndex - 1));
+    lbNext.addEventListener("click", () => openLightbox(currentLightboxIndex + 1));
+
+    lbSave.addEventListener("click", () => {
+      const item = unlockedItems[currentLightboxIndex];
+      if (item) triggerDownload(item.blob, item.filename);
+    });
+
+    lbDelete.addEventListener("click", async () => {
+      const item = unlockedItems[currentLightboxIndex];
+      if (!item || item.isLocalOnly) return;
+      if (!confirm(`Delete ${item.filename} from Google Drive?`)) return;
+      lbDelete.disabled = true;
+      try {
+        await deleteVaultFile(item.id);
+        URL.revokeObjectURL(item.objectURL);
+        unlockedItems.splice(currentLightboxIndex, 1);
+        remoteDriveFiles = remoteDriveFiles.filter((f) => f.id !== item.id);
+        renderGallery();
+        if (!unlockedItems.length) {
+          closeLightbox();
+        } else {
+          openLightbox(Math.min(currentLightboxIndex, unlockedItems.length - 1));
+        }
+      } catch (err) {
+        alert(err.message || "Delete failed.");
+      } finally {
+        lbDelete.disabled = false;
+      }
+    });
+
+    // Touch swipe left/right on iPhone
+    lbStage.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].clientX;
+    }, { passive: true });
+    lbStage.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 45) {
+        if (dx < 0 && currentLightboxIndex < unlockedItems.length - 1) {
+          openLightbox(currentLightboxIndex + 1);
+        } else if (dx > 0 && currentLightboxIndex > 0) {
+          openLightbox(currentLightboxIndex - 1);
+        }
+      }
+    }, { passive: true });
+
+    // Keyboard navigation on Mac
+    document.addEventListener("keydown", (e) => {
+      if (lightbox.classList.contains("hidden")) return;
+      if (e.key === "Escape") closeLightbox();
+      if (e.key === "ArrowRight" && currentLightboxIndex < unlockedItems.length - 1) openLightbox(currentLightboxIndex + 1);
+      if (e.key === "ArrowLeft" && currentLightboxIndex > 0) openLightbox(currentLightboxIndex - 1);
+    });
+
+    // Upload from Gallery (with duplicate check by filename)
+    async function uploadFilesToDrive(files) {
+      if (!files.length || !activeMasterPassword) return;
       btnUploadTrigger.disabled = true;
       driveStatus.classList.remove("error");
+
+      const existingNames = new Set(remoteDriveFiles.map((f) => f.name));
+      let uploaded = 0;
+      let skipped = 0;
+
       try {
         for (let i = 0; i < files.length; i++) {
           const f = files[i];
+          const vaultName = f.name.toLowerCase().endsWith(".scvault") ? f.name : `${f.name}.scvault`;
+          if (existingNames.has(vaultName)) {
+            skipped++;
+            continue;
+          }
           driveStatus.textContent = `Encrypting & uploading ${f.name} (${i + 1}/${files.length})…`;
           const buf = await f.arrayBuffer();
-          const encrypted = await encryptVaultBytes(buf, f.name, f.type, pw);
-          const vaultName = f.name.toLowerCase().endsWith(".scvault") ? f.name : `${f.name}.scvault`;
-          await uploadVaultFile(vaultName, encrypted);
+          const encrypted = await encryptVaultBytes(buf, f.name, f.type, activeMasterPassword);
+          const created = await uploadVaultFile(vaultName, encrypted);
+          existingNames.add(vaultName);
+          remoteDriveFiles.unshift(created);
+
+          const blob = new Blob([buf], { type: f.type || "application/octet-stream" });
+          unlockedItems.unshift({
+            id: created.id,
+            vaultName,
+            filename: f.name,
+            mimeType: f.type || "application/octet-stream",
+            size: buf.byteLength,
+            blob,
+            objectURL: URL.createObjectURL(blob),
+            isLocalOnly: false,
+          });
+          uploaded++;
         }
-        driveStatus.textContent = `Uploaded ${files.length} encrypted file(s) to Google Drive.`;
-        await refreshDriveList();
+        renderGallery();
+        driveStatus.textContent = skipped > 0
+          ? `Uploaded ${uploaded}, skipped ${skipped} duplicate(s).`
+          : `Uploaded ${uploaded} encrypted file(s).`;
       } catch (err) {
         driveStatus.textContent = err.message || "Upload failed.";
         driveStatus.classList.add("error");
@@ -619,43 +967,60 @@
       }
     }
 
-    driveUploadInput.addEventListener("change", async () => {
-      const files = Array.from(driveUploadInput.files || []);
-      await uploadFilesToDrive(files);
+    btnUploadTrigger.addEventListener("click", () => {
+      driveUploadInput.value = "";
+      driveUploadInput.click();
+    });
+    driveUploadInput.addEventListener("change", () => {
+      uploadFilesToDrive(Array.from(driveUploadInput.files || []));
     });
 
-    driveConnectedCard.addEventListener("dragover", (e) => {
+    // Drag & drop onto gallery card on Mac
+    driveGalleryCard.addEventListener("dragover", (e) => {
       e.preventDefault();
-      driveConnectedCard.style.borderColor = "var(--accent)";
+      driveGalleryCard.style.borderColor = "var(--accent)";
     });
-    driveConnectedCard.addEventListener("dragleave", () => {
-      driveConnectedCard.style.borderColor = "";
+    driveGalleryCard.addEventListener("dragleave", () => {
+      driveGalleryCard.style.borderColor = "";
     });
-    driveConnectedCard.addEventListener("drop", async (e) => {
+    driveGalleryCard.addEventListener("drop", (e) => {
       e.preventDefault();
-      driveConnectedCard.style.borderColor = "";
+      driveGalleryCard.style.borderColor = "";
       const files = Array.from(e.dataTransfer?.files || []);
-      if (files.length) {
-        await uploadFilesToDrive(files);
-      }
+      if (files.length) uploadFilesToDrive(files);
     });
 
+    // Local / Offline file mode
     btnDecrypt.addEventListener("click", async () => {
       const files = Array.from(decFiles.files || []);
       const pw = decPass.value;
       if (!files.length || !pw) {
-        decStatus.textContent = "Select a .scvault file and enter your password.";
+        decStatus.textContent = "Select .scvault file(s) and enter your password.";
         decStatus.classList.add("error");
         return;
       }
+      clearUnlockedItems();
       btnDecrypt.disabled = true;
       decStatus.textContent = "Decrypting locally…";
       decStatus.classList.remove("error");
       try {
-        const buf = await files[0].arrayBuffer();
-        const result = await decryptVaultBytes(buf, pw);
-        showPreview(result);
-        decStatus.textContent = `Decrypted ${result.filename}`;
+        for (const f of files) {
+          const buf = await f.arrayBuffer();
+          const result = await decryptVaultBytes(buf, pw);
+          const blob = new Blob([result.data], { type: result.mimeType });
+          unlockedItems.push({
+            id: f.name,
+            vaultName: f.name,
+            filename: result.filename,
+            mimeType: result.mimeType,
+            size: result.data.byteLength,
+            blob,
+            objectURL: URL.createObjectURL(blob),
+            isLocalOnly: true,
+          });
+        }
+        decStatus.textContent = `Decrypted ${unlockedItems.length} file(s).`;
+        openLightbox(0);
       } catch (err) {
         decStatus.textContent = err.message || "Decryption failed.";
         decStatus.classList.add("error");
